@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dünya genelindeki projelerimiz</title>
+<style>
+:root{--bg:#0b0e1c;--panel:rgba(23,27,52,.88);--card:rgba(255,255,255,.035);--line:rgba(255,255,255,.11);--ink:#f2f0e8;--mute:#8d92b0;--gold:#e3bd4f;--on:#6fcf8a;--off:#e06666;
+ --sea1:#2b3266;--sea2:#070916;--land:#2c3257;--coast:#444b75;--hl:rgba(227,189,79,.42);--glow:rgba(78,96,200,.45);--marker:#10142c}
+[data-theme=light]{--bg:#eef0f6;--panel:rgba(255,255,255,.92);--card:rgba(20,28,70,.035);--line:rgba(20,28,70,.13);--ink:#161a30;--mute:#5f6580;--gold:#9a7512;--on:#23894a;--off:#c23b3b;
+ --sea1:#e4ecfb;--sea2:#a9bbe3;--land:#fbfbfd;--coast:#b9c0d8;--hl:rgba(214,165,35,.45);--glow:rgba(90,120,210,.35);--marker:#fff}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+canvas{position:fixed;inset:0;display:block;cursor:grab;touch-action:none}
+canvas.drag{cursor:grabbing}
+.panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(10px)}
+header{position:fixed;left:20px;right:20px;top:14px;display:flex;align-items:center;gap:28px;pointer-events:none}
+header>*{pointer-events:auto}
+.eyebrow{color:var(--gold);font-size:11px;font-weight:700;letter-spacing:.3em}
+h1{font-size:28px;letter-spacing:-.01em;white-space:nowrap}
+.seg{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:30px;background:var(--panel)}
+.seg button{padding:6px 16px;border-radius:30px;border:1px solid transparent;color:var(--mute);font-weight:600;white-space:nowrap}
+.seg button.sel{border-color:var(--gold);color:var(--ink);background:rgba(227,189,79,.14)}
+.spacer{flex:1;pointer-events:none}
+.cta{background:var(--gold);color:var(--bg);font-weight:700;border-radius:30px;padding:10px 20px;white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--on)}
+.dot.off{background:var(--off)}
+#left{left:12px;top:94px;bottom:44px;width:300px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px}
+.label{font-size:10.5px;letter-spacing:.1em;color:var(--mute);font-weight:700;text-transform:uppercase}
+.stat b{font-size:30px;line-height:1.15}
+#q{width:100%;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:8px 16px;outline:none}
+#q:focus{border-color:var(--gold)}
+.scroll{overflow:auto;min-height:0;scrollbar-width:thin}
+#list{flex:1}
+.row{display:grid;grid-template-columns:1fr 110px 28px;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid transparent;font-weight:600}
+.row:hover,.row.sel{background:var(--card);border-color:var(--line)}
+.row.sel{border-left:3px solid var(--gold)}
+.row span:last-child{text-align:right}
+.bar{height:7px;border-radius:5px;background:var(--line);display:flex;overflow:hidden}
+.bar i{background:var(--on)}.bar i+i{background:var(--off)}
+#right{right:12px;top:94px;bottom:44px;width:370px;padding:16px;display:flex;flex-direction:column;gap:10px;transition:transform .25s ease,opacity .25s ease}
+#right.hide{transform:translateX(30px);opacity:0;pointer-events:none}
+#right h2{font-size:26px}
+#close{position:absolute;right:12px;top:12px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);font-size:20px}
+.meta{display:flex;flex-wrap:wrap;gap:14px;font-weight:600;font-size:13px}
+#cards{flex:1;display:flex;flex-direction:column;gap:10px;padding-right:2px}
+.card{flex:none;border:1px solid var(--line);border-left:3px solid var(--on);background:var(--card);border-radius:13px;padding:10px 14px;cursor:pointer}
+.card.off{border-left-color:var(--off)}
+.card.sel{border-color:var(--gold)}
+.card .top{display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--mute)}
+.card .st{color:var(--on)}.card.off .st{color:var(--off)}
+.card h3{font-size:15px;margin:5px 0}
+.foot{color:var(--mute);font-size:11.5px}
+footer{position:fixed;left:16px;right:16px;bottom:12px;display:flex;gap:22px;font-size:12px;font-weight:600;color:var(--mute);pointer-events:none;white-space:nowrap;overflow:hidden}
+footer .hint{margin-left:auto}
+#tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 11px;font-weight:600;display:none;max-width:280px;z-index:3}
+#tip small{display:block;color:var(--mute);font-weight:500}
+dialog{margin:auto;width:min(760px,92vw);max-height:86vh;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:22px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin-bottom:4px}
+dialog h4{margin:18px 0 4px;color:var(--gold)}
+dialog p{color:var(--mute);font-size:13px}
+.codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.codes button{border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px}
+@media(max-width:1200px){h1{font-size:20px}.eyebrow{font-size:9px}header{gap:12px}#left{width:250px}#right{width:310px}.row{grid-template-columns:1fr 60px 24px}footer .hint{display:none}}
+</style>
+</head>
+<body>
+<canvas id="globe" aria-label="Proje ülkelerini gösteren dönen küre"></canvas>
+<header>
+  <div><div class="eyebrow">ENERJİ (EPC) · KÜRESEL PROJE AĞI</div><h1>Dünya genelindeki projelerimiz</h1></div>
+  <div class="seg" id="filter">
+    <button class="sel" data-f="all">Tümü</button>
+    <button data-f="Ongoing"><span class="dot"></span>Devam eden</button>
+    <button data-f="Completed"><span class="dot off"></span>Tamamlanan</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="seg"><button id="spin" class="sel">⟳ Dönüş</button></div>
+  <div class="seg" id="theme"><button class="sel" data-t="dark">☾ Koyu</button><button data-t="light">☀ Açık</button></div>
+</header>
+<aside id="left" class="panel">
+  <div class="stats" id="stats"></div>
+  <input id="q" type="search" placeholder="Ülke, proje adı veya kodu ara">
+  <div class="label" style="display:flex;justify-content:space-between"><span>Ülkeler</span><span>Proje</span></div>
+  <div id="list" class="scroll"></div>
+</aside>
+<aside id="right" class="panel hide">
+  <button id="close" aria-label="Kapat">×</button>
+  <div><div class="label" style="color:var(--gold)">Ülke</div><h2 id="cname"></h2></div>
+  <div class="meta" id="cmeta"></div>
+  <div id="cards" class="scroll"></div>
+  <div class="foot">Projeye gelince küre üzerindeki noktası vurgulanır.</div>
+</aside>
+<footer>
+  <span><span class="dot"></span>Devam eden</span><span><span class="dot off"></span>Tamamlanan</span>
+  <span style="color:var(--gold)">◆ Merkez · İstanbul</span><span>⌒ Proje ülkelerine bağlantı</span>
+  <span class="hint">Sürükleyin: döndür · Tekerlek: yakınlaş · Ülkeye gelin: projeler · Tıklayın: sabitle</span>
+</footer>
+<div id="tip"></div>
+
+<script src="/vendor/d3.js"></script>
+<script src="/vendor/topojson.js"></script>
+<script src="/common.js"></script>
+<script>
+const SHIFT=0;
+const radius=()=>Math.max(160,Math.min((H-130)/2,(W-300)/2));
+function card(p){
+  return `<article tabindex="0" class="card ${p.status==="Ongoing"?"":"off"} ${p.code===selCode?"sel":""}" data-code="${p.code}">
+   <div class="top"><span class="st">● ${p.status==="Ongoing"?"DEVAM EDİYOR":"TAMAMLANDI"}</span><span>${p.code.slice(2)}</span></div>
+   <h3>${p.name?esc(p.name):`${p.code.slice(2)} <span class="na">· proje adı yok</span>`}</h3>
+  </article>`;
+}
+function renderRight(){
+  const c=countries().find(c=>c.name===current());
+  $("#right").classList.toggle("hide",!c);
+  if(!c)return;
+  $("#cname").textContent=c.name;
+  $("#cmeta").innerHTML=`<span>${c.ps.length} proje</span><span><span class="dot"></span>${c.on} devam ediyor</span><span><span class="dot off"></span>${c.ps.length-c.on} tamamlandı</span>`;
+  const ps=[...c.ps].sort((a,b)=>(b.status==="Ongoing")-(a.status==="Ongoing")||a.code.localeCompare(b.code));
+  $("#cards").innerHTML=ps.map(card).join("");
+}
+const render=()=>{renderLeft();renderRight()};
+
+function markSel(code,scroll){
+  selCode=code;
+  document.querySelectorAll(".card").forEach(e=>{const s=e.dataset.code===code;e.classList.toggle("sel",s);if(s&&scroll)e.scrollIntoView({block:"nearest"})});
+}
+function flyTo(name){const g=GEO[name];if(g)fly=[-g[1],-Math.max(-45,Math.min(45,g[2]-8))]}
+function pin(name){pinned=name;hovered=null;selCode=null;if(name)flyTo(name);render()}
+
+function overlay(ms,cur){
+  // seçili ülkenin projeleri tek tek, işaretin çevresinde
+  const m=ms.find(m=>m.c.name===cur);
+  if(m){
+    const ps=[...m.c.ps].sort((a,b)=>(b.status==="Ongoing")-(a.status==="Ongoing")||a.code.localeCompare(b.code));
+    let outer=0;for(let n=ps.length;n>0;outer++)n-=Math.floor(2*Math.PI*(m.r+22+outer*23)/23);
+    ctx.globalAlpha=.86;disc(m.x,m.y,m.r+14+outer*23,css.marker,css.gold);ctx.globalAlpha=1;
+    disc(m.x,m.y,m.r,css.marker,css.gold,2);ctx.fillStyle=css.ink;ctx.font="700 15px sans-serif";ctx.fillText(ps.length,m.x,m.y+.5);
+    nodes=nodes.filter(n=>n===m||Math.hypot(n.x-m.x,n.y-m.y)>m.r+14+outer*23);
+    let i=0,ring=0;
+    while(i<ps.length){
+      const rr=m.r+22+ring*23, n=Math.min(ps.length-i,Math.floor(2*Math.PI*rr/23));
+      for(let k=0;k<n;k++,i++){
+        const a=-Math.PI/2+k/n*Math.PI*2, p=ps[i], x=m.x+Math.cos(a)*rr, y=m.y+Math.sin(a)*rr, hot=p.code===selCode;
+        ctx.beginPath();ctx.moveTo(m.x+Math.cos(a)*(m.r+4),m.y+Math.sin(a)*(m.r+4));ctx.lineTo(x,y);ctx.strokeStyle=css.gold;ctx.globalAlpha=hot?1:.3;ctx.lineWidth=hot?2:1;ctx.stroke();ctx.globalAlpha=1;
+        const col=p.status==="Ongoing"?css.on:css.off;
+        disc(x,y,hot?11:8,p.name?col:css.marker,hot?css.gold:col,hot?3:2.5); // içi boş = proje adı yok
+        nodes.push({type:"project",p,x,y,r:hot?12:11});
+        if(hot){ctx.font="700 12px sans-serif";const s=p.code.slice(2),w=ctx.measureText(s).width+14;
+          ctx.fillStyle=css.marker;ctx.fillRect(x-w/2,y-32,w,19);ctx.fillStyle=css.gold;ctx.fillText(s,x,y-22)}
+      }
+      ring++;
+    }
+  }
+}
+function tick(t){
+  if(fly&&!dragging){
+    const d0=((fly[0]-rotate[0])%360+540)%360-180, d1=fly[1]-rotate[1];
+    rotate=[rotate[0]+d0*.08,rotate[1]+d1*.08];if(Math.abs(d0)+Math.abs(d1)<.2)fly=null;
+  }else if(spin&&!dragging&&!pinned&&!hovered&&!overPanel&&!hoverNode) rotate=[rotate[0]+Math.min(50,t-(tick.last||t))*.006,rotate[1]];
+  tick.last=t;draw(t);requestAnimationFrame(tick);
+}
+
+/* ---------- etkileşim ---------- */
+const hit=e=>[...nodes].reverse().find(n=>Math.hypot(e.clientX-n.x,e.clientY-n.y)<=n.r+2);
+const tip=$("#tip");
+function preview(name){clearTimeout(hideTimer);if(hovered!==name&&!(name===pinned&&!hovered)){hovered=name===pinned?null:name;selCode=null;render()}}
+function unpreview(){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{if(hovered&&!overPanel){hovered=null;selCode=null;render()}},700)}
+canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);dragging={x:e.clientX,y:e.clientY,r:[...rotate],moved:false}});
+canvas.addEventListener("pointermove",e=>{
+  if(dragging){
+    const dx=e.clientX-dragging.x,dy=e.clientY-dragging.y;
+    if(Math.hypot(dx,dy)>4){dragging.moved=true;fly=null;canvas.classList.add("drag")}
+    const k=75/(R*zoom);if(dragging.moved)rotate=[dragging.r[0]+dx*k,Math.max(-70,Math.min(70,dragging.r[1]-dy*k))];
+    return;
+  }
+  const n=hit(e);hoverNode=n;canvas.style.cursor=n?"pointer":"grab";
+  if(!n){tip.style.display="none";unpreview();return}
+  clearTimeout(hideTimer);
+  if(n.type==="country"){preview(n.c.name);tip.innerHTML=`${n.c.name}<small>${n.c.ps.length} proje · ${n.c.on} devam ediyor</small>`}
+  else{if(selCode!==n.p.code)markSel(n.p.code,true);tip.innerHTML=`${esc(n.p.name||n.p.code)}<small>${n.p.code} · ${n.p.status==="Ongoing"?"Devam ediyor":"Tamamlandı"}</small>`}
+  tip.style.display="block";tip.style.left=Math.min(e.clientX+14,W-290)+"px";tip.style.top=e.clientY+14+"px";
+});
+canvas.addEventListener("pointerup",e=>{
+  const moved=dragging&&dragging.moved;dragging=false;canvas.classList.remove("drag");if(moved)return;
+  const n=hit(e);
+  if(!n)pin(null); else if(n.type==="country")pin(n.c.name);
+  else{pinned=current();hovered=null;render();markSel(n.p.code,true)}
+});
+canvas.addEventListener("pointerleave",()=>{hoverNode=null;tip.style.display="none";unpreview()});
+canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.7,Math.min(4,zoom*Math.exp(-e.deltaY*.0012)))},{passive:false});
+for(const el of [$("#left"),$("#right")]){
+  el.addEventListener("pointerenter",()=>{overPanel=true;clearTimeout(hideTimer)});
+  el.addEventListener("pointerleave",()=>{overPanel=false;unpreview()});
+}
+$("#list").addEventListener("click",e=>{const b=e.target.closest(".row");if(b)pin(b.dataset.c)});
+for(const ev of ["pointerover","focusin","click"]) $("#cards").addEventListener(ev,e=>{
+  const c=e.target.closest(".card");if(!c)return;
+  if(hovered){pinned=hovered;hovered=null;renderLeft()} // kartla ilgilenince ülke sabitlenir
+  if(selCode!==c.dataset.code)markSel(c.dataset.code,ev==="click");
+});
+$("#close").onclick=()=>{overPanel=false;pin(null)};
+$("#q").addEventListener("input",e=>{
+  query=e.target.value.trim().toLocaleLowerCase("tr");
+  const v=visible();if(query&&new Set(v.map(p=>p.country)).size===1){pinned=v[0].country;flyTo(pinned);selCode=v.length===1?v[0].code:null}
+  render();
+});
+$("#filter").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;filter=b.dataset.f;
+  $("#filter .sel").classList.remove("sel");b.classList.add("sel");render()});
+$("#theme").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;document.documentElement.dataset.theme=b.dataset.t;
+  $("#theme .sel").classList.remove("sel");b.classList.add("sel");readCss()});
+$("#spin").classList.toggle("sel",spin);
+$("#spin").onclick=()=>{spin=!spin;$("#spin").classList.toggle("sel",spin);if(spin)pin(null)};
+
+function refresh(){ // Excel değişti
+  const names=new Set(visible().map(p=>p.country));
+  if(pinned&&!names.has(pinned))pinned=null;
+  hovered=null;hoverNode=null;tip.style.display="none";render();
+}
+addEventListener("resize",resize);
+readCss();resize();render();
+loadWorld().then(()=>{watchData(refresh);requestAnimationFrame(tick)});
+</script>
+</body>
+</html>
