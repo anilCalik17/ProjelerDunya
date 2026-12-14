@@ -116,6 +116,7 @@ footer{font-size:15px;right:auto;bottom:6px;padding:5px 14px;border-radius:20px;
 </footer>
 </div>
 
+<!--DATA-->
 <script src="/vendor/d3.js"></script>
 <script src="/vendor/topojson.js"></script>
 <script src="/common.js"></script>
@@ -215,7 +216,7 @@ function tick(t){
   if(u>=1)start(NEXT[phase]);
   draw(t);requestAnimationFrame(tick);
 }
-function refresh(){ // Excel değişti
+function refresh(){ // veri ve harita hazır: akışı başlat
   tour=countries();
   if(!tour.length){start("idle");return}
   if(phase==="idle"){start("spin");return}
@@ -232,7 +233,8 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)awake()});
 addEventListener("resize",resize);
 addEventListener("contextmenu",e=>e.preventDefault());
 readCss();resize();render();awake();
-loadWorld().then(()=>{watchData(refresh);requestAnimationFrame(tick)});
+loadData().then(render); // gömülü veri varsa bir şey değişmez
+Promise.all([loadData(),loadWorld()]).then(()=>{refresh();requestAnimationFrame(tick)});
 </script>
 </body>
 </html>

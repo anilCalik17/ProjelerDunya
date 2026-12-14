@@ -103,6 +103,7 @@ dialog p{color:var(--mute);font-size:13px}
 </footer>
 <div id="tip"></div>
 
+<!--DATA-->
 <script src="/vendor/d3.js"></script>
 <script src="/vendor/topojson.js"></script>
 <script src="/common.js"></script>
@@ -217,14 +218,15 @@ $("#theme").addEventListener("click",e=>{const b=e.target.closest("button");if(!
 $("#spin").classList.toggle("sel",spin);
 $("#spin").onclick=()=>{spin=!spin;$("#spin").classList.toggle("sel",spin);if(spin)pin(null)};
 
-function refresh(){ // Excel değişti
+function refresh(){ // veri ve harita hazır
   const names=new Set(visible().map(p=>p.country));
   if(pinned&&!names.has(pinned))pinned=null;
   hovered=null;hoverNode=null;tip.style.display="none";render();
 }
 addEventListener("resize",resize);
 readCss();resize();render();
-loadWorld().then(()=>{watchData(refresh);requestAnimationFrame(tick)});
+loadData().then(render); // gömülü veri varsa bir şey değişmez
+Promise.all([loadData(),loadWorld()]).then(()=>{refresh();requestAnimationFrame(tick)});
 </script>
 </body>
 </html>
