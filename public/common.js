@@ -1,5 +1,6 @@
 // İki sayfanın ortak kodu: veri yükleme, sol panel ve küre çizimi.
-let DATA={projects:[],geo:{}}, GEO={}, world=[], borders={type:"MultiLineString",coordinates:[]};
+// Veri sunucu tarafından sayfaya gömülür (window.__DATA__); güncellemek için sayfayı yenilemek yeter.
+let DATA=window.__DATA__||{projects:[],geo:{}}, GEO=DATA.geo, world=[], byName=new Map(), borders={type:"MultiLineString",coordinates:[]};
 const HQ=[28.98,41.01];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -7,11 +8,20 @@ let filter="all", query="", pinned=null, hovered=null, selCode=null, spin=!match
 let zoom=1, rotate=[-40,-28], fly=null, dragging=false, overPanel=false, nodes=[], hoverNode=null, hideTimer;
 
 const match=p=>(filter==="all"||p.status===filter)&&(!query||[p.code,p.name||"",p.country].join(" ").toLocaleLowerCase("tr").includes(query));
-const visible=()=>DATA.projects.filter(match);
+// Her karede çağrılan hesaplar: veri/filtre/arama değişmedikçe son sonuç yeniden kullanılır.
+const memo={};
+function memoized(key,fn){
+  const m=memo[key];
+  if(m&&m.d===DATA&&m.f===filter&&m.q===query)return m.v;
+  return (memo[key]={d:DATA,f:filter,q:query,v:fn()}).v;
+}
+const visible=()=>memoized("v",()=>DATA.projects.filter(match));
 function countries(){
-  const g=d3.group(visible(),p=>p.country);
-  return [...g].map(([name,ps])=>({name,ps,on:ps.filter(p=>p.status==="Ongoing").length}))
-    .sort((a,b)=>b.ps.length-a.ps.length||a.name.localeCompare(b.name,"tr"));
+  return memoized("c",()=>{
+    const g=d3.group(visible(),p=>p.country);
+    return [...g].map(([name,ps])=>({name,ps,on:ps.filter(p=>p.status==="Ongoing").length}))
+      .sort((a,b)=>b.ps.length-a.ps.length||a.name.localeCompare(b.name,"tr"));
+  });
 }
 const current=()=>hovered||pinned;
 
@@ -51,7 +61,7 @@ function draw(t){
 
   const cs=countries().filter(c=>GEO[c.name]), cur=current();
   for(const c of cs){
-    const f=world.find(w=>w.properties.name===GEO[c.name][0]);if(!f)continue;
+    const f=byName.get(GEO[c.name][0]);if(!f)continue;
     ctx.beginPath();path(f);ctx.fillStyle=css.hl;ctx.globalAlpha=cur&&cur!==c.name?.55:1;ctx.fill();
     ctx.strokeStyle=css.gold;ctx.lineWidth=cur===c.name?2:.8;ctx.stroke();ctx.globalAlpha=1;
   }
@@ -99,16 +109,19 @@ function draw(t){
 async function loadWorld(){
   const w=await (await fetch("/vendor/world.json")).json();
   world=topojson.feature(w,w.objects.countries).features;borders=topojson.mesh(w,w.objects.countries);
+  byName=new Map(world.map(f=>[f.properties.name,f]));
 }
-// Excel'ler değiştiyse onChange çağrılır; sunucuya ulaşılamazsa son veri ekranda kalır.
-function watchData(onChange){
-  let last="";
-  const poll=async()=>{
+// Veri normalde sayfayla birlikte gelir. Gömülü veri yoksa yalnızca bir kez sunucudan istenir
+// (sunucu hazır değilse kısa aralıklarla birkaç kez denenir); sürekli sorgulama yapılmaz.
+let dataLoading;
+const loadData=()=>dataLoading||(dataLoading=fetchData());
+async function fetchData(){
+  if(window.__DATA__)return;
+  for(let wait=500;;wait=Math.min(wait*2,4000)){
     try{
       const r=await fetch("/api/data");
-      if(r.ok){const t=await r.text();if(t!==last){last=t;DATA=JSON.parse(t);GEO=DATA.geo;onChange()}}
+      if(r.ok){DATA=await r.json();GEO=DATA.geo;return}
     }catch(e){}
-    setTimeout(poll,5000);
-  };
-  poll();
+    await new Promise(ok=>setTimeout(ok,wait));
+  }
 }
