@@ -157,6 +157,7 @@ STATIC = {
     "/vendor/d3.js": "public/vendor/d3.js",
     "/vendor/topojson.js": "public/vendor/topojson.js",
     "/vendor/world.json": "public/vendor/world.json",
+    "/vendor/world-lo.json": "public/vendor/world-lo.json",
 }
 TYPES = {".html": "text/html", ".js": "text/javascript", ".json": "application/json"}
 

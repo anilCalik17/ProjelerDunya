@@ -1,6 +1,9 @@
 // İki sayfanın ortak kodu: veri yükleme, sol panel ve küre çizimi.
 // Veri sunucu tarafından sayfaya gömülür (window.__DATA__); güncellemek için sayfayı yenilemek yeter.
-let DATA=window.__DATA__||{projects:[],geo:{}}, GEO=DATA.geo, world=[], byName=new Map(), borders={type:"MultiLineString",coordinates:[]};
+let DATA=window.__DATA__||{projects:[],geo:{}}, GEO=DATA.geo, LV={lo:null,hi:null};
+// Harita iki ayrıntı düzeyinde tutulur: lo (~11 bin nokta, hep yüklü) ve hi (80 bin nokta, yalnızca
+// çok yakınlaşılınca ve cihaz yetiyorsa). Kare süresinin neredeyse tamamı harita noktalarına gider.
+const HI_AT=1000; // küre yarıçapı (px) bu değeri aşınca hi kullanılır
 const HQ=[28.98,41.01];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -44,24 +47,28 @@ function resize(){
   canvas.width=W*d;canvas.height=H*d;canvas.style.width=W+"px";canvas.style.height=H+"px";ctx.setTransform(d,0,0,d,0,0);
   R=radius();
 }
-const front=ll=>d3.geoDistance(ll,projection.invert([W/2+SHIFT,H/2+25]))<1.5;
+let viewC=[0,0]; // ekranın ortasının küredeki yeri; her karede bir kez hesaplanır
+const front=ll=>d3.geoDistance(ll,viewC)<1.5;
 const disc=(x,y,r,fill,stroke,lw=1)=>{ctx.beginPath();ctx.arc(x,y,r,0,7);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}};
 
 function draw(t){
   const r=R*zoom, cx=W/2+SHIFT, cy=H/2+25;
   projection.scale(r).translate([cx,cy]).rotate(rotate);
+  viewC=projection.invert([cx,cy]);
+  const L=level(t,r);
   ctx.clearRect(0,0,W,H);
   let g=ctx.createRadialGradient(cx,cy,r*.95,cx,cy,r*1.25);g.addColorStop(0,css.glow);g.addColorStop(1,"transparent");
   disc(cx,cy,r*1.25,g);
   g=ctx.createRadialGradient(cx-r*.25,cy-r*.35,r*.05,cx,cy,r);g.addColorStop(0,css.sea1);g.addColorStop(1,css.sea2);
   disc(cx,cy,r,g,css.line);
   ctx.beginPath();path(grat);ctx.strokeStyle=css.line;ctx.lineWidth=.6;ctx.stroke();
-  ctx.beginPath();path({type:"FeatureCollection",features:world});ctx.fillStyle=css.land;ctx.fill();
-  ctx.beginPath();path(borders);ctx.strokeStyle=css.coast;ctx.lineWidth=.6;ctx.stroke();
+  // kara tek yol olarak bir kez dönüştürülür; dolgu ve kıyı çizgisi aynı yolu kullanır
+  ctx.beginPath();path(L.land);ctx.fillStyle=css.land;ctx.fill();ctx.strokeStyle=css.coast;ctx.lineWidth=.6;ctx.stroke();
+  ctx.beginPath();path(L.inner);ctx.stroke(); // yalnızca ülkeler arası sınırlar
 
   const cs=countries().filter(c=>GEO[c.name]), cur=current();
   for(const c of cs){
-    const f=byName.get(GEO[c.name][0]);if(!f)continue;
+    const f=L.byName.get(GEO[c.name][0]);if(!f)continue;
     ctx.beginPath();path(f);ctx.fillStyle=css.hl;ctx.globalAlpha=cur&&cur!==c.name?.55:1;ctx.fill();
     ctx.strokeStyle=css.gold;ctx.lineWidth=cur===c.name?2:.8;ctx.stroke();ctx.globalAlpha=1;
   }
@@ -106,10 +113,28 @@ function draw(t){
 }
 
 /* ---------- veri ---------- */
-async function loadWorld(){
-  const w=await (await fetch("/vendor/world.json")).json();
-  world=topojson.feature(w,w.objects.countries).features;borders=topojson.mesh(w,w.objects.countries);
-  byName=new Map(world.map(f=>[f.properties.name,f]));
+const getJson=async url=>(await fetch(url)).json();
+function buildLevel(w){
+  const world=topojson.feature(w,w.objects.countries).features;
+  return{land:topojson.feature(w,w.objects.land),
+    inner:topojson.mesh(w,w.objects.countries,(a,b)=>a!==b),
+    byName:new Map(world.map(f=>[f.properties.name,f]))};
+}
+async function loadWorld(){LV.lo=buildLevel(await getJson("/vendor/world-lo.json"))}
+
+// Hangi ayrıntı düzeyi çizilecek? hi yalnızca yakınlaşınca gerekir; o zaman arka planda yüklenir.
+// Kareler yavaşlarsa (~30 fps altı) hi bırakılır, yakınlaşma azalana kadar lo ile devam edilir.
+let hiLoading=false, hiBlocked=false, frameMs=16, lastT=0;
+function level(t,r){
+  frameMs+=(Math.min(100,t-lastT)-frameMs)*.08;lastT=t;
+  if(r<HI_AT*.8)hiBlocked=false;
+  if(r<HI_AT)return LV.lo;
+  if(!LV.hi){
+    if(!hiLoading&&!hiBlocked){hiLoading=true;getJson("/vendor/world.json").then(w=>LV.hi=buildLevel(w)).catch(()=>{hiBlocked=true}).finally(()=>hiLoading=false)}
+    return LV.lo;
+  }
+  if(frameMs>34&&!hiBlocked){hiBlocked=true;LV.hi=null}  // yavaş cihaz: hi belleği bırakılır
+  return hiBlocked?LV.lo:LV.hi;
 }
 // Veri normalde sayfayla birlikte gelir. Gömülü veri yoksa yalnızca bir kez sunucudan istenir
 // (sunucu hazır değilse kısa aralıklarla birkaç kez denenir); sürekli sorgulama yapılmaz.
